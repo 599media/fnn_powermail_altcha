@@ -1,3 +1,10 @@
+v14.0.0 +
+  * TYPO3 v14.3 and Powermail 14 only (TYPO3 12.4/13.4: use v12.0.0)
+  * altcha-org/altcha ^1.3.1
+  * spam check reads its configuration from the method configuration that Powermail 14 passes
+  * HMAC key logic in one place (AltchaService); the key is no longer handed to the Fluid template
+  * code for TYPO3 < 12 removed (ext_localconf.php), Fluid 4 ViewHelper signature
+
 v12.0.0 +
   * Drop support for TYPO3 v10 and v11
   * Removal of the Altcha library from our source; installation is now done exclusively via Composer.

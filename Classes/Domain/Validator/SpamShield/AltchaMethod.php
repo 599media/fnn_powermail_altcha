@@ -1,4 +1,7 @@
 <?php
+
+declare(strict_types=1);
+
 namespace Fnn\FnnPowermailAltcha\Domain\Validator\SpamShield;
 
 use Fnn\FnnPowermailAltcha\Service\AltchaService;
@@ -7,39 +10,34 @@ use In2code\Powermail\Domain\Validator\SpamShield\AbstractMethod;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
- * Class AltchaMethod
+ * Altcha-based spam protection for powermail.
  *
- * Extends the AbstractMethod class to implement Altcha-based spam protection.
- * This class handles checking the provided spam protection field, validating its solution,
- * and processing configurations such as HMAC key, maximum number, and expiration time.
+ * Powermail passes the method configuration (plugin.tx_powermail.settings.setup.spamshield.methods.2025.configuration)
+ * as $this->configuration: hmacKey, maxNumber, expires.
  */
 class AltchaMethod extends AbstractMethod
 {
-    protected string $hmacKey = '';
-
-    protected int $maxNumber = 0;
-
-    protected int $expires = 0;
-
-    protected int $pid = 0;
+    public const FIELD_TYPE = 'altchaSpamProtection';
 
     /**
      * Checks if the mail contains a spam protection field and validates it.
      *
-     * @return bool Returns true if the spam check passes, otherwise false.
+     * @return bool true if the mail is spam
      */
     public function spamCheck(): bool
     {
-        // If the action is not Create, no check is carried out.
-        if ($this->arguments['action'] !== 'create' && $this->arguments['action'] !== 'checkCreate') {
+        // Only the create actions are checked
+        $action = $this->arguments['action'] ?? '';
+        if ($action !== 'create' && $action !== 'checkCreate') {
             return false;
         }
 
         $require = false;
         foreach ($this->mail->getForm()->getPages() as $page) {
             foreach ($page->getFields() as $field) {
-                if ($field->getType() === 'altchaSpamProtection')
+                if ($field->getType() === self::FIELD_TYPE) {
                     $require = true;
+                }
             }
         }
 
@@ -49,75 +47,39 @@ class AltchaMethod extends AbstractMethod
 
         /** @var Answer $answer */
         foreach ($this->mail->getAnswers() as $answer) {
-            if ($answer->getField()->getType() == 'altchaSpamProtection') {
-                return !$this->altchaCheck($answer->getValue(), $answer);
+            if ($answer->getField()?->getType() === self::FIELD_TYPE) {
+                return !$this->altchaCheck(is_string($answer->getValue()) ? $answer->getValue() : '', $answer);
             }
         }
 
+        // form has an Altcha field, but the mail has no answer for it
         return true;
     }
 
     /**
-     * Validates the Altcha spam protection solution based on the provided value and configuration.
+     * Validates the Altcha solution and stores the result ("valid"/"invalid") as answer value.
      *
-     * @param string $value The encoded solution value to be validated.
-     * @param Answer $answer The Answer object to store the validation result.
-     * @return bool Returns false if the validation fails, otherwise true.
+     * @param string $value The base64 encoded solution of the widget.
+     * @param Answer $answer The answer of the Altcha field.
+     * @return bool true if the solution is valid
      */
     protected function altchaCheck(string $value, Answer $answer): bool
     {
+        $checkResult = false;
+        $hmacKey = AltchaService::resolveHmacKey($this->configuration);
+        $payload = json_decode((string)base64_decode($value, true), true);
 
-        $this->hmacKey = $this->getHmacKey($this->settings);
-
-        //$this->hmacKey = $this->getHmacKey($this->arguments['settings']);
-
-        if (isset( $this->settings['settings']['spamshield']['methods'][2025]['configuration']['maxNumber']) &&
-            (int) $this->settings['settings']['spamshield']['methods'][2025]['configuration']['maxNumber'] > 0) {
-            $this->maxNumber = (int) $this->settings['settings']['spamshield']['methods'][2025]['configuration']['maxNumber'];
-        } else {
-            $this->maxNumber = 1000000;
+        if ($hmacKey !== '' && is_array($payload)) {
+            $altchaService = GeneralUtility::makeInstance(
+                AltchaService::class,
+                $hmacKey,
+                AltchaService::resolveMaxNumber($this->configuration),
+                AltchaService::resolveExpires($this->configuration)
+            );
+            $checkResult = $altchaService->verifySolution($payload);
         }
 
-        if (isset( $this->settings['settings']['spamshield']['methods'][2025]['configuration']['expires']) &&
-            (int) $this->settings['settings']['spamshield']['methods'][2025]['configuration']['expires'] > 0) {
-            $this->expires = (int) $this->settings['settings']['spamshield']['methods'][2025]['configuration']['expires'];
-        } else {
-            $this->expires = 86400;
-        }
-
-        $decodedPayload = base64_decode($value);
-        $payload = json_decode($decodedPayload, true);
-
-        $altchaService = GeneralUtility::makeInstance(
-            AltchaService::class,
-            $this->hmacKey,
-            $this->maxNumber,
-            $this->expires);
-
-        $checkResult = $altchaService->verifySolution($payload);
-        if ($checkResult) {
-            $answer->setValue('valid');
-        } else {
-            $answer->setValue('invalid');
-        }
-
+        $answer->setValue($checkResult ? 'valid' : 'invalid');
         return $checkResult;
-    }
-
-    /**
-     * @param $settings
-     * @return string
-     * TODO: Duplicate code fragment. See fnn_powermail_altcha\Classes\ViewHelpers\AltchaSpamProtectionViewHelper.php. Refactoring required.
-     */
-    private function getHmacKey($settings): string
-    {
-        if($settings['spamshield']['methods'][2025]['configuration']['hmacKey'] !== '[YOUR_UNIQUE_KEY_HERE]' && $settings['spamshield']['methods'][2025]['configuration']['hmacKey'] !== '') {
-            $this->hmacKey = $settings['spamshield']['methods'][2025]['configuration']['hmacKey'];
-            return $settings['spamshield']['methods'][2025]['configuration']['hmacKey'];
-        } else if ($GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'] !== '') {
-            return $GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'];
-        } else {
-            return 'error';
-        }
     }
 }
