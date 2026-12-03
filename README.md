@@ -18,14 +18,17 @@ The visitor then sees the Altcha widget. This additional validation effectively 
 ## Overview
 
 - **Extension-Key:** `fnn_powermail_altcha`
-- **Version:** 12.0.0
+- **Version:** 14.0.0
 - **Author:** 599media Dev-Team (599media GmbH)
 - **License:** MIT
 - **Category:** Service
 - **Dependencies:**
-    - TYPO3 ≥ 12.4.0 – 13.4.99
-    - PHP ≥ 8.2.0 – 8.4.99
-    - Powermail ≥ 12.5.3 – 13.99.99
+    - TYPO3 14.3
+    - PHP 8.2 – 8.4
+    - Powermail 14
+    - altcha-org/altcha ^1.3.1 (1.3.1 fixes CVE-2025-68113, challenge splicing and replay)
+
+TYPO3 12.4/13.4 with Powermail 12/13: use version 12.0.0.
 
 ---
 
@@ -130,8 +133,8 @@ The complete license information can be found here.
 
 Additional license information:
 
-This extension contains the ***altcha-org/altcha*** library, which is licensed under a separate MIT license.
-The complete license text of the Altcha library can be found in the file ***Vendor/altcha-lib-php/LICENSE.txt*** .
+This extension uses the ***altcha-org/altcha*** library (installed by Composer), which is licensed under a separate MIT license.
+The widget script `Resources/Public/JavaScript/altcha.min.js` is the ALTCHA widget 2.0.2 (MIT).
 
 ---
 
