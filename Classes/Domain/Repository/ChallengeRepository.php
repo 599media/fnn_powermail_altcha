@@ -4,7 +4,6 @@ namespace Fnn\FnnPowermailAltcha\Domain\Repository;
 
 use Fnn\FnnPowermailAltcha\Domain\Model\Challenge;
 use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
@@ -73,11 +72,6 @@ class ChallengeRepository extends \TYPO3\CMS\Extbase\Persistence\Repository
             ->where($queryBuilder->expr()->eq('solved', 1))
             ->orWhere($queryBuilder->expr()->lt('expires', time()));
 
-        // $queryBuilder->execute() has been marked as deprecated since v12 and was removed in v13
-        if (GeneralUtility::makeInstance(Typo3Version::class)->getMajorVersion() < 12) {
-            $queryBuilder->execute();
-        } else {
-            $queryBuilder->executeStatement();
-        }
+        $queryBuilder->executeStatement();
     }
 }
